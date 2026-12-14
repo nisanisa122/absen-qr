@@ -1,1 +1,100 @@
-https://script.google.com/macros/s/AKfycbxEKQ-hMOIQ4Nk3oUYDJph9NEx4mlLolt9UcmJf99UYM0PydLQFZnr3BywFyL-Nxxfj/exec
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scan QR Absen Pagi</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body { font-family: sans-serif; background: #f4f6f9; text-align: center; padding: 20px; margin: 0; }
+    h1 { color: #222; margin-bottom: 5px; }
+    #jam { font-size: 1.5rem; color: #555; font-weight: bold; margin-bottom: 15px; }
+    #btnMulai { padding: 15px 30px; font-size: 1.2rem; font-weight: bold; background: #2563eb; color: #fff; border: none; border-radius: 10px; cursor: pointer; margin-bottom: 15px; }
+    #reader { width: 100%; max-width: 500px; margin: auto; background: #000; border-radius: 12px; overflow: hidden; }
+    #status { margin-top: 20px; padding: 15px; border-radius: 10px; font-size: 1.3rem; font-weight: bold; max-width: 500px; margin-left: auto; margin-right: auto; }
+    .sukses { background: #d4edda; color: #155724; }
+    .dobel { background: #fff3cd; color: #856404; }
+    .siap { background: #e2e8f0; color: #334155; }
+  </style>
+</head>
+<body>
+  <h1>Scan QR Absen Pagi</h1>
+  <div id="jam">Memuat...</div>
+  <button id="btnMulai" onclick="mulaiKamera()">Nyalakan Kamera</button>
+  <div id="reader"></div>
+  <div id="status" class="siap">Tekan tombol "Nyalakan Kamera" di atas</div>
+
+  <script>
+    const SCRIPT_URL = "PASTE_LINK_APPS_SCRIPT_DI_SINI";
+
+    setInterval(() => {
+      document.getElementById('jam').innerText = new Date().toLocaleTimeString('id-ID');
+    }, 1000);
+
+    let isProcessing = false;
+    const html5QrCode = new Html5Qrcode("reader");
+
+    function onScanSuccess(decodedText) {
+      if (isProcessing) return;
+      isProcessing = true;
+
+      const statusBox = document.getElementById('status');
+      statusBox.className = 'dobel';
+      statusBox.innerText = 'Mencatat: ' + decodedText + '...';
+
+      fetch(SCRIPT_URL + '?nama=' + encodeURIComponent(decodedText))
+        .then(res => res.json())
+        .then(res => {
+          if (res.status === 'sukses') {
+            statusBox.className = 'sukses';
+            statusBox.innerText = 'BERHASIL: ' + res.nama + ' (' + res.jam + ')';
+          } else if (res.status === 'dobel') {
+            statusBox.className = 'dobel';
+            statusBox.innerText = res.nama + ' sudah absen jam ' + res.jam;
+          } else {
+            statusBox.className = 'dobel';
+            statusBox.innerText = 'Gagal mencatat data.';
+          }
+          setTimeout(() => {
+            statusBox.className = 'siap';
+            statusBox.innerText = 'Arahkan QR Code ke kamera...';
+            isProcessing = false;
+          }, 3000);
+        })
+        .catch(() => {
+          statusBox.className = 'dobel';
+          statusBox.innerText = 'Koneksi gagal, coba scan ulang.';
+          setTimeout(() => {
+            statusBox.className = 'siap';
+            statusBox.innerText = 'Arahkan QR Code ke kamera...';
+            isProcessing = false;
+          }, 3000);
+        });
+    }
+
+    function mulaiKamera() {
+      const statusBox = document.getElementById('status');
+      statusBox.innerText = 'Meminta izin kamera...';
+
+      Html5Qrcode.getCameras().then(devices => {
+        if (devices && devices.length) {
+          document.getElementById('btnMulai').style.display = 'none';
+          html5QrCode.start(
+            devices[0].id,
+            { fps: 10, qrbox: { width: 280, height: 280 } },
+            onScanSuccess
+          ).then(() => {
+            statusBox.innerText = 'Arahkan QR Code ke kamera...';
+          }).catch(err => {
+            statusBox.innerText = 'Gagal nyalakan kamera: ' + err;
+          });
+        } else {
+          statusBox.innerText = 'Tidak ada kamera terdeteksi.';
+        }
+      }).catch(err => {
+        statusBox.innerText = 'Izin ditolak / error: ' + err;
+      });
+    }
+  </script>
+</body>
+</html>
